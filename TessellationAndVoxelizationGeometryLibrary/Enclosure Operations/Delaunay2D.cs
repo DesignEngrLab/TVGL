@@ -36,7 +36,7 @@ namespace TVGL
         /// <returns><see langword="true" /> if the triangulation was created; otherwise, <see langword="false" />.</returns>
         public static bool CreateViaConvexHull<T>(List<T> points, out Delaunay2D delaunay2D) where T : IVector2D
         {
-            var random = new Random();
+            var random = new Random(1);
             var vertices = new List<Vertex>();
             var avgX = points.Average(p => p.X);
             avgX += 0.001 * avgX * (random.NextDouble() - 0.5);

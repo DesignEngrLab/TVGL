@@ -554,7 +554,7 @@ namespace TVGL
         {
             return plane.Normal.X * value.X +
                    plane.Normal.Y * value.Y +
-                   plane.Normal.Z * value.Z +
+                   plane.Normal.Z * value.Z -
                    plane.DistanceToOrigin;
         }
 
