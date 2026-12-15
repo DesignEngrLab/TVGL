@@ -132,10 +132,13 @@ namespace TVGL
                 return result;
             }
 
+            // A plane axis is the normal derived from its UV tangents, so reflections
+            // reverse it along with their cross product. Other analytic axes are directions.
+            var axisOrientation = result.Definition?.Kind == AnalyticSurfaceKind.Plane ? handedness : 1;
             if (result.Definition is { } definition)
             {
                 definition.Origin = definition.Origin.Transform(transform);
-                definition.Axis = definition.Axis.TransformNoTranslate(transform) / scale;
+                definition.Axis = axisOrientation * (definition.Axis.TransformNoTranslate(transform) / scale);
                 definition.Radius *= scale;
                 definition.MinorRadius *= scale;
             }
@@ -144,7 +147,7 @@ namespace TVGL
                 frame.Origin = frame.Origin.Transform(transform);
                 frame.XDirection = frame.XDirection.TransformNoTranslate(transform) / scale;
                 frame.YDirection = frame.YDirection.TransformNoTranslate(transform) / scale;
-                frame.Axis = frame.Axis.TransformNoTranslate(transform) / scale;
+                frame.Axis = axisOrientation * (frame.Axis.TransformNoTranslate(transform) / scale);
                 frame.BaseRadius *= scale;
                 frame.LengthScale *= scale;
             }

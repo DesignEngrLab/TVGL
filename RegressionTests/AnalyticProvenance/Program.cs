@@ -129,6 +129,7 @@ var missingWitnesses = new Cone(apex, axis, 0.5, true);
 missingWitnesses.SetAnalyticProvenance(source);
 Require(missingWitnesses.AnalyticProvenance.Verification == AnalyticSurfaceVerification.Unverified,
     "Claimed native evidence needs finite independent witnesses");
+CheckMirroredPlaneProvenance();
 Console.WriteLine("Analytic provenance regression checks passed.");
 
 static TessellatedSolid RoundTrip(TessellatedSolid solid, string extension, FileType format)
@@ -159,4 +160,58 @@ static void Near(double actual, double expected) => Require(Math.Abs(expected - 
 static void Require(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
+}
+
+static void CheckMirroredPlaneProvenance()
+{
+    foreach (var reversed in new[] { false, true })
+    {
+        var normal = reversed ? -Vector3.UnitZ : Vector3.UnitZ;
+        var solid = new TessellatedSolid([new Vector3(0, 0, 2), new(1, 0, 2), new(0, 1, 2)],
+            reversed ? [(0, 2, 1)] : [(0, 1, 2)], null, TessellatedSolidBuildOptions.Minimal);
+        var plane = new Plane { Normal = normal, DistanceToOrigin = normal.Z * 2 };
+        plane.SetAnalyticProvenance(new AnalyticSurfaceProvenance
+        {
+            SourceFaceId = "fixture:plane", Reversed = reversed,
+            Definition = new() { Kind = AnalyticSurfaceKind.Plane, Origin = new(0, 0, 2), Axis = Vector3.UnitZ },
+            ParameterFrame = new()
+            {
+                Origin = new(0, 0, 2), XDirection = Vector3.UnitX, YDirection = Vector3.UnitY, Axis = Vector3.UnitZ
+            },
+            Witnesses = [new() { Position = new(0, 0, 2), Normal = normal }],
+            Verification = AnalyticSurfaceVerification.NativeWitnesses
+        });
+        plane.SetFacesAndVertices(solid.Faces);
+        solid.AddPrimitive(plane);
+        solid.NumberOfPrimitives = solid.Primitives.Count;
+        foreach (var matrix in new[]
+        {
+            Matrix4x4.CreateRotationY(0.63),
+            Matrix4x4.CreateScale(-3, 3, 3) * Matrix4x4.CreateTranslation(3, -2, 1),
+            Matrix4x4.CreateScale(-1, 1, 1) // A second reflection must restore handedness.
+        })
+        {
+            solid.Transform(matrix);
+            CheckPlaneEvidence(plane, reversed);
+            foreach (var (extension, format) in new[] { ("tvgl", FileType.TVGL), ("tvglz", FileType.TVGLz) })
+                CheckPlaneEvidence((Plane)RoundTrip(solid, extension, format).Primitives.Single(), reversed);
+        }
+    }
+}
+
+static void CheckPlaneEvidence(Plane plane, bool reversed)
+{
+    var evidence = plane.AnalyticProvenance;
+    Require(evidence.Verification == AnalyticSurfaceVerification.NativeWitnesses, "Plane evidence stays verified");
+    Require(evidence.Reversed == reversed, "Plane UV reversal is unchanged");
+    var uvNormal = evidence.ParameterFrame.XDirection.Cross(evidence.ParameterFrame.YDirection).Normalize();
+    Equal(evidence.Definition.Axis, uvNormal);
+    Equal(evidence.ParameterFrame.Axis, uvNormal);
+    Equal(evidence.Witnesses[0].Normal, reversed ? -uvNormal : uvNormal);
+    Equal(plane.Normal, evidence.Witnesses[0].Normal);
+    Equal(plane.LargestFace.Normal, plane.Normal);
+    Near(plane.Normal.Dot(evidence.Witnesses[0].Position), plane.DistanceToOrigin);
+    Equal(evidence.OriginalDefinition.Axis, Vector3.UnitZ);
+    Equal(evidence.OriginalParameterFrame.Axis, Vector3.UnitZ);
+    Equal(evidence.OriginalWitnesses[0].Normal, reversed ? -Vector3.UnitZ : Vector3.UnitZ);
 }
