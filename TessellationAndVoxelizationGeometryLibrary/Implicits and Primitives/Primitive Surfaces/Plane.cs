@@ -478,7 +478,9 @@ namespace TVGL
             base.Transform(matrix, transformFacesAndVertices);
             var pointOnPlane = DistanceToOrigin * Normal;
             pointOnPlane = pointOnPlane.Transform(matrix);
-            Normal = Normal.TransformNoTranslate(matrix);
+            var tangent = Normal.GetPerpendicularDirection();
+            var bitangent = Normal.Cross(tangent);
+            Normal = tangent.TransformNoTranslate(matrix).Cross(bitangent.TransformNoTranslate(matrix)).Normalize();
             DistanceToOrigin = Normal.Dot(pointOnPlane);
             perpXDir = Vector3.Null;
             perpYDir = Vector3.Null;

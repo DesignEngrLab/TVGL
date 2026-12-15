@@ -248,6 +248,17 @@ namespace TVGL
             }
             writer.WritePropertyName("IsEmbedded");
             writer.WriteValue(IsEmbedded);
+            // Write optional CAD membership explicitly: this format bypasses Json.NET properties.
+            if (CADPartBodyOrdinal.HasValue)
+            {
+                writer.WritePropertyName(nameof(CADPartBodyOrdinal));
+                writer.WriteValue(CADPartBodyOrdinal.Value);
+            }
+            if (CADPartBodyCount.HasValue)
+            {
+                writer.WritePropertyName(nameof(CADPartBodyCount));
+                writer.WriteValue(CADPartBodyCount.Value);
+            }
 
             writer.WritePropertyName("TessellationError");
             writer.WriteValue(TessellationError);
@@ -551,6 +562,12 @@ namespace TVGL
                         break;
                     case "BodyIndex":
                         ts.BodyIndex = (int)reader.ReadAsInt32();
+                        break;
+                    case nameof(CADPartBodyOrdinal):
+                        ts.CADPartBodyOrdinal = reader.ReadAsInt32();
+                        break;
+                    case nameof(CADPartBodyCount):
+                        ts.CADPartBodyCount = reader.ReadAsInt32();
                         break;
                     case "IsEmbedded":
                         ts.IsEmbedded = (bool)reader.ReadAsBoolean();
@@ -1545,6 +1562,8 @@ namespace TVGL
             copy.ReferenceIndex = ReferenceIndex;
             copy.CADIndex = CADIndex;
             copy.BodyIndex = BodyIndex;
+            copy.CADPartBodyOrdinal = CADPartBodyOrdinal;
+            copy.CADPartBodyCount = CADPartBodyCount;
             copy.IsEmbedded = IsEmbedded;
             return copy;
         }

@@ -55,6 +55,46 @@ namespace TVGL
         /// </summary>
         public string ImportedSurfaceType { get; set; }
 
+        private AnalyticSurfaceProvenance analyticProvenance;
+
+        /// <summary>Returns a detached snapshot of the CAD source geometry and its independent evidence.</summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public AnalyticSurfaceProvenance AnalyticProvenance
+        {
+            get => analyticProvenance?.Copy();
+            private set => SetAnalyticProvenance(value);
+        }
+
+        /// <summary>Attaches CAD source evidence without changing the active geometry or tessellation.</summary>
+        public void SetAnalyticProvenance(AnalyticSurfaceProvenance provenance)
+        {
+            var snapshot = provenance?.Copy();
+            if (snapshot != null)
+            {
+                snapshot.RecordOriginalCoordinates();
+                if (snapshot.Verification == AnalyticSurfaceVerification.NativeWitnesses
+                    && (string.IsNullOrWhiteSpace(snapshot.SourceFaceId) || !snapshot.HasFiniteDefinition()
+                        || snapshot.Witnesses == null || snapshot.Witnesses.Length == 0
+                        || !snapshot.Witnesses.All(AnalyticSurfaceProvenance.HasFiniteWitness)
+                        || !MatchesAnalyticKind(snapshot.Definition.Kind)))
+                {
+                    snapshot.Verification = AnalyticSurfaceVerification.Unverified;
+                    snapshot.VerificationFailure = "The CAD definition, source identity or witnesses are incomplete or invalid.";
+                }
+            }
+            analyticProvenance = snapshot;
+        }
+
+        private bool MatchesAnalyticKind(AnalyticSurfaceKind kind) => kind switch
+        {
+            AnalyticSurfaceKind.Plane => this is Plane,
+            AnalyticSurfaceKind.Cylinder => this is Cylinder,
+            AnalyticSurfaceKind.Cone => this is Cone,
+            AnalyticSurfaceKind.Sphere => this is Sphere,
+            AnalyticSurfaceKind.Torus => this is Torus,
+            _ => false
+        };
+
         /// <summary>
         /// Sets the faces and vertices.
         /// </summary>
@@ -74,8 +114,9 @@ namespace TVGL
                     face.BelongsToPrimitive = this;
             if (faces == null || faces.Count() == 0) return;
 
-            //Check the normal alignment ONLY if the face area is not zero.
-            if (!LargestFace.Area.IsNegligible())
+            // Source-oriented CAD parameters survive reassociation to coarser triangles.
+            if (analyticProvenance?.Verification != AnalyticSurfaceVerification.NativeWitnesses
+                && !LargestFace.Area.IsNegligible())
             {
                 var faceNormal = LargestFace.Normal;
                 if (this is Plane plane)
@@ -468,6 +509,12 @@ namespace TVGL
                     v.Coordinates = v.Coordinates.Transform(transformMatrix);
                 foreach (var f in Faces)
                     f.Update();
+            }
+            if (analyticProvenance != null)
+            {
+                analyticProvenance = analyticProvenance.Transform(transformMatrix, out var reversesWinding);
+                if (reversesWinding && isPositive.HasValue && this is Cylinder or Cone or Sphere or Torus)
+                    isPositive = !isPositive.Value;
             }
         }
 

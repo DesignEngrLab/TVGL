@@ -127,20 +127,17 @@ namespace TVGL
                 : perpXDir.TransformNoTranslate(transformMatrix);
             base.Transform(transformMatrix, transformFacesAndVertices);
             Apex = Apex.Transform(transformMatrix);
-            Axis = Axis.TransformNoTranslate(transformMatrix);
-            Axis = Axis.Normalize();
-            var rVector1 = Axis.GetPerpendicularDirection();
-            var rVector2 = Aperture * Axis.Cross(rVector1);
-            rVector1 *= Aperture;
-            rVector1 = rVector1.TransformNoTranslate(transformMatrix);
-            rVector2 = rVector2.TransformNoTranslate(transformMatrix);
-            Aperture = Math.Sqrt((rVector1.LengthSquared() + rVector2.LengthSquared()) / 2);
+            var radialDirection = Axis.GetPerpendicularDirection();
+            var rVector1 = radialDirection.TransformNoTranslate(transformMatrix);
+            var rVector2 = Axis.Cross(radialDirection).TransformNoTranslate(transformMatrix);
+            var transformedAxis = Axis.TransformNoTranslate(transformMatrix);
+            var axialScale = transformedAxis.Length();
+            Axis = transformedAxis / axialScale;
+            Aperture *= Math.Sqrt((rVector1.LengthSquared() + rVector2.LengthSquared()) / 2) / axialScale;
+            if (double.IsFinite(Length)) Length *= axialScale;
             perpXDir = Vector3.Null;
             if (!transformedPerpXDir.IsNull())
                 PerpXDir = transformedPerpXDir;
-            // this is the same procedure for how Radius is determined in the cylinder
-            // transform. Its like we've moved done the cone by 1 unit and the aperture 
-            // is the radius at that cross-section
         }
 
         /// <summary>

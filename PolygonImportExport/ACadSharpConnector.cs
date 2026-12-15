@@ -34,7 +34,7 @@ namespace PolygonImportExport
                     AddPolygon(result, ellipse.PolygonalVertexes(curvePrecision).Select(ToVector2).ToList(), ellipse.IsFullEllipse);
                     break;
 
-                case Spline spline:
+                case ACadSharp.Entities.Spline spline:
                     if (spline.TryPolygonalVertexes(curvePrecision, out var splinePoints))
                         AddPolygon(result, splinePoints.Select(ToVector2).ToList(), spline.IsClosed);
                     break;

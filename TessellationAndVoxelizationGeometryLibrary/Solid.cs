@@ -50,6 +50,13 @@ namespace TVGL
         //CADIndex refers to the part, not the body.
         public int BodyIndex { get; set; }
 
+        // Explicit membership in the CAD part definition, independent of healing BodyIndex.
+        // Null denotes older files/readers without authoritative membership information.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? CADPartBodyOrdinal { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? CADPartBodyCount { get; set; }
+
         //Returns whether the Solid was embedded within another file during laoding (such as a part within a STEP assembly)
         public bool IsEmbedded { get; set; } = false;
 

@@ -1,4 +1,4 @@
-﻿// ***********************************************************************
+// ***********************************************************************
 // Assembly         : TessellationAndVoxelizationGeometryLibrary
 // Author           : matth
 // Created          : 04-03-2023
@@ -320,80 +320,66 @@ namespace TVGL
             isPositive = (LargestFace.Center - anchor).Dot(LargestFace.Normal) > 0;
         }
 
+        /// <summary>
+        /// Returns the width, in radians, of the smallest circular interval covering the patch
+        /// in the tube cross section.
+        /// </summary>
         public double FindLargestEncompassingAnglesInTubeCrossSection()
         {
-            var borderEnumerator = Borders.GetEnumerator();
-            if (!borderEnumerator.MoveNext()) return Math.Tau; // if there are no borders then I guess you have a 
-                                                               //complete torus
-            var border = borderEnumerator.Current;
-            FindWindingAroundTubeCrossSection(border.GetCoordinates(), true, out var globalMinAngle, out var globalMaxAngle);
-            while (borderEnumerator.MoveNext())
+            if (Faces == null || Faces.Count == 0) return Math.Tau;
+
+            var intervals = new List<(double Start, double End)>(Faces.Count);
+            foreach (var face in Faces)
             {
-                border = borderEnumerator.Current;
-                FindWindingAroundTubeCrossSection(border.GetCoordinates(), true, out var minAngle, out var maxAngle);
-                if (globalMaxAngle < minAngle)
-                {
-                    minAngle -= Math.Tau;
-                    maxAngle -= Math.Tau;
-                }
-                if (globalMinAngle > maxAngle)
-                {
-                    minAngle += Math.Tau;
-                    maxAngle += Math.Tau;
-                }
-                var disconnectedRegions = globalMaxAngle < minAngle || globalMinAngle > maxAngle;
-                // an interesting thing about tori is that they can have borders that wrap
-                // around the hoop but go nowhere in terms of the the tube's cross section
-                // so this is manifests as two (and only two?) regions of angle that do not overlap
+                var a = TubeAngle(face.A.Coordinates);
+                var b = TubeAngle(face.B.Coordinates);
+                var c = TubeAngle(face.C.Coordinates);
+                if (!double.IsFinite(a) || !double.IsFinite(b) || !double.IsFinite(c)) return Math.Tau;
+                if (a > b) (a, b) = (b, a);
+                if (b > c) (b, c) = (c, b);
+                if (a > b) (a, b) = (b, a);
 
-                if (globalMinAngle > minAngle) globalMinAngle = minAngle;
-                if (globalMaxAngle < maxAngle) globalMaxAngle = maxAngle;
-
-                if (disconnectedRegions)
+                // Each tessellated triangle occupies the local arc between its vertices.
+                // Removing the largest gap unwraps that arc across the angular seam.
+                var wrapGap = a + Math.Tau - c;
+                var firstGap = b - a;
+                var secondGap = c - b;
+                if (wrapGap > Math.PI)
+                    intervals.Add((a, c));
+                else if (firstGap > Math.PI)
                 {
-                    if (globalMinAngle < -Math.PI)
-                    {
-                        globalMinAngle += Math.Tau;
-                        globalMaxAngle += Math.Tau;
-
-                    }
-                    else if (globalMinAngle > Math.PI)
-                    {
-                        globalMinAngle -= Math.Tau;
-                        globalMaxAngle -= Math.Tau;
-
-                    }
-                    var c = LargestFace.Center;
-                    FindWindingAroundTubeCrossSection([c], true, out var angle, out _);
-                    if (angle < globalMinAngle || angle > globalMaxAngle)
-                    {
-                        (globalMinAngle, globalMaxAngle) = (globalMaxAngle, globalMinAngle);
-                        if (globalMinAngle > Math.PI) globalMinAngle -= Math.Tau;
-                        else globalMaxAngle += Math.Tau;
-                    }
-                    break;
+                    intervals.Add((b, Math.Tau));
+                    intervals.Add((0, a));
                 }
-                if (Math.Abs(globalMaxAngle - globalMinAngle) > Math.Tau)
+                else if (secondGap > Math.PI)
                 {
-                    globalMinAngle = -Math.PI;
-                    globalMaxAngle = Math.PI;
-                    break;
+                    intervals.Add((c, Math.Tau));
+                    intervals.Add((0, b));
                 }
+                else
+                    return Math.Tau; // The triangle has no unambiguous local arc.
             }
-            return globalMaxAngle - globalMinAngle;
+
+            intervals.Sort((a, b) => a.Start.CompareTo(b.Start));
+            var end = intervals[0].End;
+            var largestGap = 0.0;
+            foreach (var interval in intervals)
+            {
+                largestGap = Math.Max(largestGap, interval.Start - end);
+                end = Math.Max(end, interval.End);
+            }
+            largestGap = Math.Max(largestGap, intervals[0].Start + Math.Tau - end);
+            return Math.Tau - largestGap;
         }
 
-        private double FindWindingAroundTubeCrossSection(IEnumerable<Vector3> points, bool closedPath, out double minAngle, out double maxAngle)
+        private double TubeAngle(Vector3 point)
         {
-            return
-                PolygonOperations.GetWindingAngles(
-                    points.Select(p =>
-                    {
-                        var ringPoint = ClosestPointOnCenterRingToPoint(Axis, Center, MajorRadius, p);
-                        var xAxis = (ringPoint - Center).Normalize();
-                        var localCoord = p - ringPoint;
-                        return new Vector2(xAxis.Dot(localCoord), Axis.Dot(localCoord));
-                    }), Vector2.Zero, closedPath, out minAngle, out maxAngle);
+            var relative = point - Center;
+            var height = relative.Dot(Axis);
+            var radialOffset = Axis.Cross(relative).Length() - MajorRadius;
+            if (height == 0 && radialOffset == 0) return double.NaN;
+            var angle = Math.Atan2(height, radialOffset);
+            return angle < 0 ? angle + Math.Tau : angle;
         }
 
         protected override void SetPrimitiveLimits()
