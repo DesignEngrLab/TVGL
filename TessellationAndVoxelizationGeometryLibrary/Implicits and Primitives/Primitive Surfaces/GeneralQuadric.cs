@@ -301,7 +301,7 @@ namespace TVGL
 
 
         /// <summary>
-        /// Returns where the given point is inside the cylinder.
+        /// Returns where the given point is inside the quadric.
         /// </summary>
         /// <param name="x">The x.</param>
         /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
