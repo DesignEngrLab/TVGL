@@ -334,7 +334,7 @@ namespace TVGL
         /// </summary>
         /// <param name="point">The point.</param>
         /// <returns>System.Double.</returns>
-        public double QuadricValue(Vector3 point)
+        public virtual double QuadricValue(Vector3 point)
         {
             int sgn = IsPositive.GetValueOrDefault(true) ? 1 : -1;
             return sgn * (XSqdCoeff * point.X * point.X
@@ -686,6 +686,8 @@ namespace TVGL
         private void ComputeAxes()
         {
             var hessian = GetHessian();
+            var scale = new double[] { hessian.M11, hessian.M22, hessian.M33, hessian.M23, hessian.M13, hessian.M12 }.Max(Math.Abs);
+            if (scale > 0) hessian *= 1 / scale;
             var eigenVals = hessian.GetEigenValuesAndVectors(out var eigenVectors);
             if (eigenVectors[0] == null)
                 axis1 = Vector3.Null;

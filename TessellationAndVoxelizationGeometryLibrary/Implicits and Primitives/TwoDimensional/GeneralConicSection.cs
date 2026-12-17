@@ -540,11 +540,26 @@ namespace TVGL
             var rk = r * cj - rj * c;
             var sk = s * cj - sj * c;
             var tk = t * cj - tj * c;
-            var xValues = PolynomialSolve.Quartic(a * bk * bk - ak * b * bk + ak * ak * c,
-                  2 * a * bk * sk - b * bk * rk - ak * b * sk + 2 * ak * c * rk + bk * bk * r - ak * bk * s,
-                  a * sk * sk - b * bk * tk - b * rk * sk + 2 * ak * c * tk + c * rk * rk + 2 * bk * r * sk - bk * rk * s - ak * s * sk + bk * bk * t,
-                  2 * c * rk * tk - b * sk * tk + r * sk * sk - bk * tk * s - rk * s * sk + 2 * bk * sk * t,
-                  c * tk * tk - s * sk * tk + sk * sk * t);
+            var fourthOrdCoeff = a * bk * bk - ak * b * bk + ak * ak * c;
+            var thirdOrdCoeff = 2 * a * bk * sk - b * bk * rk - ak * b * sk + 2 * ak * c * rk + bk * bk * r - ak * bk * s;
+            var secondOrdCoeff = a * sk * sk - b * bk * tk - b * rk * sk + 2 * ak * c * tk + c * rk * rk + 2 * bk * r * sk - bk * rk * s - ak * s * sk + bk * bk * t;
+            var firstOrdCoeff = 2 * c * rk * tk - b * sk * tk + r * sk * sk - bk * tk * s - rk * s * sk + 2 * bk * sk * t;
+            var zerothOrdCoeff = c * tk * tk - s * sk * tk + sk * sk * t;
+            var maxCoeff = new double[] { fourthOrdCoeff, thirdOrdCoeff, secondOrdCoeff, firstOrdCoeff, zerothOrdCoeff }.Max(Math.Abs);
+            if (maxCoeff != 0)
+            {
+                fourthOrdCoeff /= maxCoeff;
+                thirdOrdCoeff /= maxCoeff;
+                secondOrdCoeff /= maxCoeff;
+                firstOrdCoeff /= maxCoeff;
+                zerothOrdCoeff /= maxCoeff; 
+            }
+
+            var xValues = PolynomialSolve.Quartic(fourthOrdCoeff,
+                  thirdOrdCoeff,
+                  secondOrdCoeff,
+                  firstOrdCoeff,
+                  zerothOrdCoeff);
             foreach (var x in xValues)
             {
                 if (!x.IsRealNumber) continue;
